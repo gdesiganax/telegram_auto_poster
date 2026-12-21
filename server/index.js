@@ -186,7 +186,7 @@ function verifyInitData(initData) {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secretKey = crypto.createHmac("sha256", BOT_TOKEN).update("WebAppData").digest();
+  const secretKey = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
   const expectedHash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest();
   const actualHash = Buffer.from(receivedHash, "hex");
   return actualHash.length === expectedHash.length && crypto.timingSafeEqual(actualHash, expectedHash);
