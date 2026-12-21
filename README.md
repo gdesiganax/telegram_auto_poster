@@ -39,10 +39,12 @@ Create a **Web Service** from this repository:
 ## BotFather Mini App setup
 
 1. Create a bot with `@BotFather` and copy its token into the Render `BOT_TOKEN` environment variable.
-2. Set the bot's menu button using `/setmenubutton`, select your bot, enter a label, and provide the deployed Render HTTPS URL.
-3. Alternatively, use `/newapp` in `@BotFather` to register a Mini App and set its HTTPS URL.
-4. Add the bot to each destination group and grant it permission to send messages. Add those groups in the dashboard using their chat IDs or public `@username`.
-5. Set `ALLOWED_USER_ID` to your own numeric Telegram account ID. The API validates Telegram's signed Mini App init data and rejects other users.
+2. Deploy the service and copy its HTTPS URL, such as `https://your-service.onrender.com`.
+3. In `@BotFather`, open `/mybots`, select your bot, then choose **Bot Settings → Configure Mini App** (the menu may label this **Main App**). Enable the Main Mini App and set its URL to your deployed Render URL. This is the setting that adds the **Launch app** button to the bot's profile; `/setmenubutton` alone only adds a button in the chat menu.
+4. If you have not registered the Mini App yet, use `/newapp` in `@BotFather`, select the bot, and set the same HTTPS URL. Then return to the bot's Main App settings and enable it so it appears on the profile.
+5. Open the bot's profile in Telegram and tap **Launch app**. The dashboard lets you configure the message, schedule, and target groups.
+6. Add the bot to each destination group and grant it permission to send messages. Add those groups in the dashboard using their chat IDs or public `@username`.
+7. Set `ALLOWED_USER_ID` to your own numeric Telegram account ID. The API validates Telegram's signed Mini App init data and rejects other users.
 
 The message composer sends HTML-formatted content. For example, use `<b>bold</b>` and `<a href="https://example.com">a link</a>`. Inline-button destinations must be HTTPS URLs.
 
