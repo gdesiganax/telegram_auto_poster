@@ -11,7 +11,8 @@ const emptyConfig = {
   delayBetweenGroupsMs: 2000,
   groups: [],
   lastPostedAt: 0,
-  logs: []
+  logs: [],
+  groupDiscovery: { state: "starting", message: "Connecting to Telegram for group discovery." }
 };
 
 function useTelegram() {
@@ -115,6 +116,18 @@ function App() {
     });
   }
 
+  function refreshGroups() {
+    return perform("refresh", async () => {
+      const latest = await request("/api/config");
+      setConfig((current) => ({
+        ...current,
+        groups: latest.groups,
+        groupDiscovery: latest.groupDiscovery
+      }));
+      setNotice("Group list refreshed.");
+    });
+  }
+
   function addGroup(event) {
     event.preventDefault();
     const name = newGroup.name.trim();
@@ -210,8 +223,16 @@ function App() {
       </section>
 
       <section className="panel">
-        <div className="section-heading"><div><div className="section-kicker">DESTINATIONS</div><h2>Target groups <span className="count">{config.groups.length}</span></h2></div></div>
-        {config.groups.length === 0 ? <div className="empty">No groups added yet. Add a group where your bot is already a member.</div> :
+        <div className="section-heading">
+          <div><div className="section-kicker">DESTINATIONS</div><h2>Target groups <span className="count">{config.groups.length}</span></h2></div>
+          <button className="small-button" onClick={refreshGroups} disabled={Boolean(busy)}>{busy === "refresh" ? "Refreshing…" : "Refresh"}</button>
+        </div>
+        <div className={`discovery-status ${config.groupDiscovery?.state === "error" ? "failed" : ""}`}>
+          <strong>{config.groupDiscovery?.state === "connected" ? "Automatic group discovery is on" : "Automatic group discovery"}</strong>
+          <span>{config.groupDiscovery?.message || "Waiting for Telegram connection status."}</span>
+          <small>Telegram only lets the bot discover groups it has joined. Add it from your configured account and give it permission to post. Newly discovered groups start inactive; enable them only when ready. Add existing groups, or groups where someone else added the bot, manually.</small>
+        </div>
+        {config.groups.length === 0 ? <div className="empty">No groups found yet. Add the bot to a group or enter its chat ID below.</div> :
           <div className="group-list">{config.groups.map((group) => <div className="group-row" key={group.id}>
             <label className="check-row group-check"><input type="checkbox" checked={group.active} onChange={(e) => update("groups", config.groups.map((item) => item.id === group.id ? { ...item, active: e.target.checked } : item))} /><span><b>{group.name}</b><small>{group.id}{group.lastStatus ? ` · ${group.lastStatus}` : ""}</small></span></label>
             <div className="group-actions">

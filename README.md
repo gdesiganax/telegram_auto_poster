@@ -43,7 +43,7 @@ Create a **Web Service** from this repository:
 3. In `@BotFather`, open `/mybots`, select your bot, then choose **Bot Settings → Configure Mini App** (the menu may label this **Main App**). Enable the Main Mini App and set its URL to your deployed Render URL. This is the setting that adds the **Launch app** button to the bot's profile; `/setmenubutton` alone only adds a button in the chat menu.
 4. If you have not registered the Mini App yet, use `/newapp` in `@BotFather`, select the bot, and set the same HTTPS URL. Then return to the bot's Main App settings and enable it so it appears on the profile.
 5. Open the bot's profile in Telegram and tap **Launch app**. The dashboard lets you configure the message, schedule, and target groups.
-6. Add the bot to each destination group and grant it permission to send messages. Add those groups in the dashboard using their chat IDs or public `@username`.
+6. Add the bot to each destination group from the Telegram account configured as `ALLOWED_USER_ID` and grant it permission to send messages. The dashboard automatically detects groups when that account adds the bot while the service is running. Newly detected groups start inactive; enable them in the dashboard when you want them included. Groups the bot was already in before discovery started, or groups where someone else added the bot, can still be entered manually by chat ID or public `@username`.
 7. Set `ALLOWED_USER_ID` to your own numeric Telegram account ID. The API validates Telegram's signed Mini App init data and rejects other users.
 
 The message composer sends HTML-formatted content. For example, use `<b>bold</b>` and `<a href="https://example.com">a link</a>`. Inline-button destinations must be HTTPS URLs.
@@ -52,5 +52,6 @@ The message composer sends HTML-formatted content. For example, use `<b>bold</b>
 
 - `/health` is public for uptime monitoring. All `/api/*` routes require fresh Telegram Web App init data for the configured `ALLOWED_USER_ID`.
 - Scheduled posting checks every 30 seconds, only runs when enabled and within the configured timezone/hour window, and sends to active groups sequentially. The minimum interval is five minutes.
+- Telegram does not let bots enumerate the groups belonging to their owner. Automatic discovery only sees groups where the bot itself is added, via Telegram `getUpdates`; the bot needs permission to post. Discovery requires that no webhook or other `getUpdates` consumer is already configured for this bot. Its current connection status and any conflict are shown in the dashboard.
 - The random delay setting adds bounded timing variability to the schedule. Use this only for reasonable cadence; it is not a way to bypass Telegram rules or group expectations.
 - Keep the Render free tier awake with an external uptime pinger that requests `https://YOUR-SERVICE.onrender.com/health`. Free services can still have limited availability and ephemeral storage.

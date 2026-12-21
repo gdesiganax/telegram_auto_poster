@@ -80,6 +80,10 @@ textarea { display: block; resize: vertical; width: 100%; padding: 12px; line-he
 .small-button.danger { color: #d34b4b; border-color: #d34b4b30; background: #d34b4b0d; }
 .add-group { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; margin-top: 16px; }
 .empty { color: var(--muted); background: var(--tg-theme-bg-color, #f3f5f7); border-radius: 10px; padding: 13px; font-size: 12px; }
+.discovery-status { display: grid; gap: 5px; margin: -4px 0 14px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--tg-theme-bg-color, #f3f5f7); }
+.discovery-status strong { color: var(--accent); font-size: 12px; }
+.discovery-status span, .discovery-status small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.discovery-status.failed strong { color: #d34b4b; }
 .log-toggle { display: flex; width: 100%; border: 0; background: none; color: inherit; text-align: left; align-items: center; justify-content: space-between; padding: 0; }
 .log-toggle > span:first-child { display: grid; gap: 5px; }
 .log-toggle strong { font-size: 15px; }

@@ -153,6 +153,11 @@ async function loadConfig() {
 
 let config = await loadConfig();
 let broadcastRunning = false;
+let updateOffset = 0;
+let discoveryStatus = {
+  state: "starting",
+  message: "Connecting to Telegram for group discovery."
+};
 let nextScheduledAt = config.lastPostedAt
   ? config.lastPostedAt + getIntervalMs(config)
   : Date.now() + getIntervalMs(config);
@@ -192,6 +197,81 @@ function verifyInitData(initData) {
   return actualHash.length === expectedHash.length && crypto.timingSafeEqual(actualHash, expectedHash);
 }
 
+function getClientConfig() {
+  return { ...config, groupDiscovery: { ...discoveryStatus } };
+}
+
+function setDiscoveryStatus(state, message) {
+  if (discoveryStatus.state === state && discoveryStatus.message === message) return;
+  discoveryStatus = { state, message };
+  if (state === "error") console.error("Telegram group discovery:", message);
+}
+
+async function handleMembershipUpdate(update) {
+  const change = update.my_chat_member;
+  const chat = change?.chat;
+  if (!chat || !["group", "supergroup"].includes(chat.type)) return;
+
+  const member = change.new_chat_member;
+  const botIsInGroup = member?.status === "member" ||
+    member?.status === "administrator" ||
+    (member?.status === "restricted" && member.is_member);
+  const chatId = String(chat.id);
+  const existingGroup = config.groups.find((group) => group.id === chatId);
+
+  if (botIsInGroup && !existingGroup) {
+    if (Number(change.from?.id) !== ALLOWED_USER_ID) return;
+    config.groups.push({
+      id: chatId,
+      name: String(chat.title || `Group ${chatId}`).slice(0, 100),
+      active: false,
+      lastStatus: "Bot added; enable this group when ready"
+    });
+    await saveConfig(config);
+  } else if (!botIsInGroup && existingGroup && existingGroup.active) {
+    existingGroup.active = false;
+    existingGroup.lastStatus = "Bot removed; posting disabled";
+    await saveConfig(config);
+  } else if (!botIsInGroup && existingGroup && existingGroup.lastStatus !== "Bot removed; posting disabled") {
+    existingGroup.lastStatus = "Bot removed; posting disabled";
+    await saveConfig(config);
+  }
+}
+
+async function runGroupDiscovery() {
+  const endpoint = `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates`;
+  while (true) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          offset: updateOffset,
+          timeout: 25,
+          allowed_updates: ["my_chat_member"]
+        }),
+        signal: AbortSignal.timeout(35_000)
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        throw new Error(result.description || `Telegram API returned HTTP ${response.status}.`);
+      }
+
+      setDiscoveryStatus("connected", "Listening for groups you add the bot to. New groups start inactive.");
+      for (const update of result.result) {
+        await handleMembershipUpdate(update);
+        updateOffset = update.update_id + 1;
+      }
+    } catch (error) {
+      setDiscoveryStatus(
+        "error",
+        `Could not read Telegram group updates: ${error.message}. Check that no webhook or other getUpdates poller is configured.`
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+}
+
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "64kb" }));
@@ -212,7 +292,7 @@ app.use("/api", (req, res, next) => {
 });
 
 app.get("/api/config", (_req, res) => {
-  res.json(config);
+  res.json(getClientConfig());
 });
 
 app.post("/api/config", async (req, res, next) => {
@@ -221,7 +301,7 @@ app.post("/api/config", async (req, res, next) => {
     await saveConfig(updated);
     config = updated;
     nextScheduledAt = Date.now() + getIntervalMs(config);
-    res.json(config);
+    res.json(getClientConfig());
   } catch (error) {
     if (error instanceof SyntaxError) return res.status(400).json({ error: "Invalid JSON body." });
     if (error.code === "ENOENT" || error.code === "EACCES") return next(error);
@@ -359,4 +439,5 @@ setInterval(async () => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Telegram Mini App server listening on port ${PORT}`);
+  void runGroupDiscovery();
 });
