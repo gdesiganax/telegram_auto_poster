@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "intervalMinutes": 60,
+  "jitterMinutes": 0,
+  "activeHours": {
+    "startHour": 0,
+    "endHour": 23,
+    "timezone": "UTC"
+  },
+  "message": "",
+  "disableWebPagePreview": false,
+  "inlineButton": {
+    "enabled": false,
+    "text": "",
+    "url": ""
+  },
+  "delayBetweenGroupsMs": 2000,
+  "groups": [],
+  "lastPostedAt": 0,
+  "logs": []
+}
