@@ -230,7 +230,7 @@ function App() {
         <div className={`discovery-status ${config.groupDiscovery?.state === "error" ? "failed" : ""}`}>
           <strong>{config.groupDiscovery?.state === "connected" ? "Automatic group discovery is on" : "Automatic group discovery"}</strong>
           <span>{config.groupDiscovery?.message || "Waiting for Telegram connection status."}</span>
-          <small>Telegram only lets the bot discover groups it has joined. Add it from your configured account and give it permission to post. Newly discovered groups start inactive; enable them only when ready. Add existing groups, or groups where someone else added the bot, manually.</small>
+          <small>Telegram only lets the bot post in groups it has joined. Any group the bot joins is listed automatically if you are a member, whoever added it, as long as the bot has permission to post. Newly discovered groups start inactive; enable them only when ready. Groups the bot joined before discovery was running must be added manually.</small>
         </div>
         {config.groups.length === 0 ? <div className="empty">No groups found yet. Add the bot to a group or enter its chat ID below.</div> :
           <div className="group-list">{config.groups.map((group) => <div className="group-row" key={group.id}>

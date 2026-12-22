@@ -207,27 +207,74 @@ function setDiscoveryStatus(state, message) {
   if (state === "error") console.error("Telegram group discovery:", message);
 }
 
+async function callTelegram(method, body, timeoutMs = 15_000) {
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) {
+    throw new Error(result.description || `Telegram API returned HTTP ${response.status}.`);
+  }
+  return result.result;
+}
+
+function isPresentMember(member) {
+  return member?.status === "creator" ||
+    member?.status === "administrator" ||
+    member?.status === "member" ||
+    (member?.status === "restricted" && member.is_member);
+}
+
+async function isOwnerInChat(chatId) {
+  try {
+    return isPresentMember(await callTelegram("getChatMember", { chat_id: chatId, user_id: ALLOWED_USER_ID }));
+  } catch (error) {
+    console.error(`Could not check owner membership in ${chatId}:`, error.message);
+    return false;
+  }
+}
+
+async function addDiscoveredGroup(chat, lastStatus) {
+  const chatId = String(chat.id);
+  if (config.groups.some((group) => group.id === chatId)) return;
+  config.groups.push({
+    id: chatId,
+    name: String(chat.title || `Group ${chatId}`).slice(0, 100),
+    active: false,
+    lastStatus
+  });
+  await saveConfig(config);
+}
+
+// Fires (only when the bot is an admin) when someone joins a group the bot is already in.
+async function handleChatMemberUpdate(update) {
+  const change = update.chat_member;
+  const chat = change?.chat;
+  if (!chat || !["group", "supergroup"].includes(chat.type)) return;
+  if (Number(change.new_chat_member?.user?.id) !== ALLOWED_USER_ID) return;
+  if (!isPresentMember(change.new_chat_member)) return;
+  await addDiscoveredGroup(chat, "You joined a group the bot is in; enable it when ready");
+}
+
 async function handleMembershipUpdate(update) {
+  if (update.chat_member) return handleChatMemberUpdate(update);
   const change = update.my_chat_member;
   const chat = change?.chat;
   if (!chat || !["group", "supergroup"].includes(chat.type)) return;
 
-  const member = change.new_chat_member;
-  const botIsInGroup = member?.status === "member" ||
-    member?.status === "administrator" ||
-    (member?.status === "restricted" && member.is_member);
+  const botIsInGroup = isPresentMember(change.new_chat_member);
   const chatId = String(chat.id);
   const existingGroup = config.groups.find((group) => group.id === chatId);
 
   if (botIsInGroup && !existingGroup) {
-    if (Number(change.from?.id) !== ALLOWED_USER_ID) return;
-    config.groups.push({
-      id: chatId,
-      name: String(chat.title || `Group ${chatId}`).slice(0, 100),
-      active: false,
-      lastStatus: "Bot added; enable this group when ready"
-    });
-    await saveConfig(config);
+    if (Number(change.from?.id) === ALLOWED_USER_ID) {
+      await addDiscoveredGroup(chat, "Bot added; enable this group when ready");
+    } else if (await isOwnerInChat(chat.id)) {
+      await addDiscoveredGroup(chat, "Bot added by another member; you are in this group. Enable when ready");
+    }
   } else if (!botIsInGroup && existingGroup && existingGroup.active) {
     existingGroup.active = false;
     existingGroup.lastStatus = "Bot removed; posting disabled";
@@ -248,7 +295,7 @@ async function runGroupDiscovery() {
         body: JSON.stringify({
           offset: updateOffset,
           timeout: 25,
-          allowed_updates: ["my_chat_member"]
+          allowed_updates: ["my_chat_member", "chat_member"]
         }),
         signal: AbortSignal.timeout(35_000)
       });
@@ -257,7 +304,7 @@ async function runGroupDiscovery() {
         throw new Error(result.description || `Telegram API returned HTTP ${response.status}.`);
       }
 
-      setDiscoveryStatus("connected", "Listening for groups you add the bot to. New groups start inactive.");
+      setDiscoveryStatus("connected", "Listening for groups the bot joins that you are also a member of. New groups start inactive.");
       for (const update of result.result) {
         await handleMembershipUpdate(update);
         updateOffset = update.update_id + 1;
